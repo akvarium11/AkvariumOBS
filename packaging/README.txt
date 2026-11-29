@@ -1,4 +1,4 @@
-AkvariumOBS 1.2 (Windows x64)
+AkvariumOBS 1.2a (Windows x64)
 ============================
 
 Fork of OBS Studio 32.2.2 (GPLv2) with:

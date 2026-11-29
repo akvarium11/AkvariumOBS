@@ -762,6 +762,30 @@ char *os_generate_formatted_filename(const char *extension, bool space, const ch
 			} else if (astrcmp_n(cmp, "%s", 2) == 0) {
 				snprintf(convert, sizeof(convert), "%" PRId64, (int64_t)now);
 				replace_text(&sf, pos, 2, convert);
+
+			} else if (astrcmp_n(cmp, "%PROC-", 6) == 0) {
+				char *proc = os_get_foreground_process_name();
+				if (proc && *proc) {
+					snprintf(convert, sizeof(convert), "%s-", proc);
+					replace_text(&sf, pos, 6, convert);
+				} else {
+					replace_text(&sf, pos, 6, "");
+					bfree(proc);
+					continue;
+				}
+				bfree(proc);
+
+			} else if (astrcmp_n(cmp, "%PROC", 5) == 0) {
+				char *proc = os_get_foreground_process_name();
+				if (proc && *proc) {
+					snprintf(convert, sizeof(convert), "%s", proc);
+					replace_text(&sf, pos, 5, convert);
+				} else {
+					replace_text(&sf, pos, 5, "");
+					bfree(proc);
+					continue;
+				}
+				bfree(proc);
 			}
 		}
 

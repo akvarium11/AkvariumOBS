@@ -1372,3 +1372,58 @@ char *os_generate_uuid(void)
 
 	return uuid_str.array;
 }
+
+char *os_get_foreground_process_name(void)
+{
+	HWND hwnd = GetForegroundWindow();
+	if (!hwnd)
+		return NULL;
+
+	DWORD pid = 0;
+	GetWindowThreadProcessId(hwnd, &pid);
+	if (!pid)
+		return NULL;
+
+	HANDLE proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+	if (!proc)
+		return NULL;
+
+	wchar_t wpath[MAX_PATH * 2];
+	DWORD size = (DWORD)(sizeof(wpath) / sizeof(wpath[0]));
+	BOOL ok = QueryFullProcessImageNameW(proc, 0, wpath, &size);
+	CloseHandle(proc);
+	if (!ok || size == 0)
+		return NULL;
+
+	char *utf8 = NULL;
+	if (!os_wcs_to_utf8_ptr(wpath, size, &utf8) || !utf8)
+		return NULL;
+
+	const char *base = utf8;
+	const char *bs = strrchr(utf8, '\\');
+	const char *fs = strrchr(utf8, '/');
+	if (bs && (!fs || bs > fs))
+		base = bs + 1;
+	else if (fs)
+		base = fs + 1;
+
+	struct dstr name = {0};
+	dstr_copy(&name, base);
+	bfree(utf8);
+
+	if (name.len >= 4 && astrcmpi(name.array + name.len - 4, ".exe") == 0)
+		dstr_resize(&name, name.len - 4);
+
+	for (size_t i = 0; i < name.len; i++) {
+		unsigned char c = (unsigned char)name.array[i];
+		if (c < 32 || strchr("<>:\"/\\|?*", c) != NULL)
+			name.array[i] = '_';
+	}
+
+	if (name.len == 0) {
+		dstr_free(&name);
+		return NULL;
+	}
+
+	return name.array;
+}

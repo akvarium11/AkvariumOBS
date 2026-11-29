@@ -446,6 +446,35 @@ void BasicOutputHandler::SetupAutoRemux(const char *&container)
 	}
 }
 
+static std::string DeferProcFormatTokens(const char *format)
+{
+	if (!format || !*format) {
+		return {};
+	}
+
+	std::string result;
+	const std::string src(format);
+	result.reserve(src.size() + 32);
+
+	for (size_t i = 0; i < src.size();) {
+		if (src[i] == '%' && i + 1 < src.size() && src[i + 1] == '%') {
+			result.append("%%");
+			i += 2;
+		} else if (src.compare(i, 6, "%PROC-") == 0) {
+			result.append("__AKVARIUM_PROC_DASH__");
+			i += 6;
+		} else if (src.compare(i, 5, "%PROC") == 0) {
+			result.append("__AKVARIUM_PROC__");
+			i += 5;
+		} else {
+			result.push_back(src[i]);
+			i += 1;
+		}
+	}
+
+	return result;
+}
+
 std::string BasicOutputHandler::GetRecordingFilename(const char *path, const char *container, bool noSpace,
 						     bool overwrite, const char *format, bool ffmpeg)
 {
@@ -453,7 +482,8 @@ std::string BasicOutputHandler::GetRecordingFilename(const char *path, const cha
 		SetupAutoRemux(container);
 	}
 
-	string dst = GetOutputFilename(path, container, noSpace, overwrite, format);
+	std::string deferredFormat = DeferProcFormatTokens(format);
+	string dst = GetOutputFilename(path, container, noSpace, overwrite, deferredFormat.c_str());
 	lastRecordingPath = dst;
 	return dst;
 }

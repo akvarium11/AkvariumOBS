@@ -1901,6 +1901,7 @@ static inline QString makeFormatToolTip()
 		{"z", "FilenameFormatting.TT.z"},       {"Z", "FilenameFormatting.TT.Z"},
 		{"FPS", "FilenameFormatting.TT.FPS"},   {"CRES", "FilenameFormatting.TT.CRES"},
 		{"ORES", "FilenameFormatting.TT.ORES"}, {"VF", "FilenameFormatting.TT.VF"},
+		{"PROC-", "FilenameFormatting.TT.PROC"},
 	};
 
 	QString html = "<table>";

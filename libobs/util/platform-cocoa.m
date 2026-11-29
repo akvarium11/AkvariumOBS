@@ -341,6 +341,11 @@ int os_get_logical_cores(void)
     return logical_cores;
 }
 
+char *os_get_foreground_process_name(void)
+{
+    return NULL;
+}
+
 static inline bool os_get_sys_memory_usage_internal(vm_statistics_t vmstat)
 {
     mach_msg_type_number_t out_count = HOST_VM_INFO_COUNT;

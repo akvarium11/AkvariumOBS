@@ -944,6 +944,11 @@ int os_get_logical_cores(void)
 	return logical_cores;
 }
 
+char *os_get_foreground_process_name(void)
+{
+	return NULL;
+}
+
 #ifdef __FreeBSD__
 uint64_t os_get_sys_free_size(void)
 {

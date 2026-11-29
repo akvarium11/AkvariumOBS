@@ -994,9 +994,11 @@ private:
 	bool recordingStarted = false;
 	bool isRecordingPausable = false;
 	bool recordingPaused = false;
+	std::string recordingStopProcessName;
 
 	void AutoRemux(QString input, bool no_show = false);
 	void UpdateIsRecordingPausable();
+	std::string FinalizeRecordingProcFilename(const std::string &path);
 
 	bool LowDiskSpace();
 	void DiskSpaceMessage();

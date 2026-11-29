@@ -27,6 +27,8 @@
 #include <QDesktopServices>
 #include <QFileInfo>
 
+#include <algorithm>
+
 void OBSBasic::on_actionShow_Recordings_triggered()
 {
 	const char *mode = config_get_string(activeConfiguration, "Output", "Mode");
@@ -133,6 +135,7 @@ void OBSBasic::StartRecording()
 
 	SaveProject();
 
+	recordingStopProcessName.clear();
 	outputHandler->StartRecording();
 }
 
@@ -153,6 +156,13 @@ void OBSBasic::StopRecording()
 	SaveProject();
 
 	if (outputHandler->RecordingActive()) {
+		if (recordingStopProcessName.empty()) {
+			char *proc = os_get_foreground_process_name();
+			if (proc) {
+				recordingStopProcessName = proc;
+				bfree(proc);
+			}
+		}
 		outputHandler->StopRecording(recordingStopping);
 	}
 
@@ -180,8 +190,88 @@ void OBSBasic::RecordingStart()
 	blog(LOG_INFO, RECORDING_START);
 }
 
+std::string OBSBasic::FinalizeRecordingProcFilename(const std::string &path)
+{
+	const char *dashToken = "__AKVARIUM_PROC_DASH__";
+	const char *plainToken = "__AKVARIUM_PROC__";
+	if (path.find(dashToken) == std::string::npos && path.find(plainToken) == std::string::npos) {
+		return path;
+	}
+
+	std::string proc = recordingStopProcessName;
+	if (proc.empty()) {
+		char *cur = os_get_foreground_process_name();
+		if (cur) {
+			proc = cur;
+			bfree(cur);
+		}
+	}
+
+	bool noSpace = false;
+	const char *mode = config_get_string(App()->GetUserConfig(), "Output", "Mode");
+	if (mode && astrcmpi(mode, "Advanced") == 0) {
+		bool ffmpegOutput = config_get_bool(App()->GetUserConfig(), "AdvOut", "FFOutputToFile");
+		noSpace = config_get_bool(App()->GetUserConfig(), "AdvOut",
+					  ffmpegOutput ? "FFFileNameWithoutSpace" : "RecFileNameWithoutSpace");
+	} else {
+		noSpace = config_get_bool(App()->GetUserConfig(), "SimpleOutput", "FileNameWithoutSpace");
+	}
+
+	if (noSpace && !proc.empty()) {
+		std::replace(proc.begin(), proc.end(), ' ', '_');
+	}
+
+	std::string newPath = path;
+	auto replaceAll = [](std::string &s, const char *from, const std::string &to) {
+		const size_t len = strlen(from);
+		size_t pos = 0;
+		while ((pos = s.find(from, pos)) != std::string::npos) {
+			s.replace(pos, len, to);
+			pos += to.size();
+		}
+	};
+
+	replaceAll(newPath, dashToken, proc.empty() ? std::string() : (proc + "-"));
+	replaceAll(newPath, plainToken, proc);
+
+	if (newPath == path || !os_file_exists(path.c_str())) {
+		return path;
+	}
+
+	bool overwriteIfExists = config_get_bool(App()->GetUserConfig(), "Output", "OverwriteIfExists");
+	if (!overwriteIfExists && os_file_exists(newPath.c_str())) {
+		const char *ext = strrchr(newPath.c_str(), '.');
+		if (ext) {
+			const int extStart = int(ext - newPath.c_str());
+			int num = 2;
+			for (;;) {
+				std::string testPath = newPath;
+				std::string numStr = noSpace ? "_" : " (";
+				numStr += std::to_string(num++);
+				if (!noSpace)
+					numStr += ")";
+				testPath.insert(extStart, numStr);
+				if (!os_file_exists(testPath.c_str())) {
+					newPath = testPath;
+					break;
+				}
+			}
+		}
+	}
+
+	if (os_rename(path.c_str(), newPath.c_str()) == 0) {
+		return newPath;
+	}
+	return path;
+}
+
 void OBSBasic::RecordingStop(int code, QString last_error)
 {
+	if (outputHandler && !outputHandler->lastRecordingPath.empty()) {
+		outputHandler->lastRecordingPath = FinalizeRecordingProcFilename(outputHandler->lastRecordingPath);
+	}
+	recordingStopProcessName.clear();
+
 	ui->statusbar->RecordingStopped();
 	emit RecordingStopped();
 
@@ -248,10 +338,11 @@ void OBSBasic::RecordingStop(int code, QString last_error)
 
 void OBSBasic::RecordingFileChanged(QString lastRecordingPath)
 {
+	QString finalizedPath = QT_UTF8(FinalizeRecordingProcFilename(QT_TO_UTF8(lastRecordingPath)).c_str());
 	QString str = QTStr("Basic.StatusBar.RecordingSavedTo");
-	ShowStatusBarMessage(str.arg(lastRecordingPath));
+	ShowStatusBarMessage(str.arg(finalizedPath));
 
-	AutoRemux(lastRecordingPath, true);
+	AutoRemux(finalizedPath, true);
 }
 
 void OBSBasic::RecordActionTriggered()
